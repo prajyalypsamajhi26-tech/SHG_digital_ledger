@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="theme-color" content="#1a5c38"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <title>SHG Digital Ledger</title>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+
+  <script>
+    /* Kill every old SW + cache on every load */
+    (async () => {
+      if ('serviceWorker' in navigator) {
+        const r = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(r.map(x => x.unregister()));
+      }
+      if ('caches' in window) {
+        const k = await caches.keys();
+        await Promise.all(k.map(x => caches.delete(x)));
+      }
+    })();
+  </script>
+
+  <style>
+/* ════════════════════════════════════════════
+   TOKENS
+════════════════════════════════════════════ */
+:root{
+  /* ── Core green scale ── */
+  --g9:#041f0f;   /* deepest — text, hover */
+  --g8:#1a5c38;   /* header, primary buttons */
+  --g7:#1e6b41;   /* hover state */
+  --g6:#22813d;   /* lighter green */
+  --g5:#2ea653;   /* mid green */
+  --g4:#3fbc6a;   /* bright green */
+  --g3:#a8dbb9;   /* muted green */
+  --g2:#c8e6d4;   /* border highlight */
+  --g1:#e0f2e9;   /* tint bg */
+  --g0:#f0faf4;   /* lightest tint */
+
+  /* ── Yellow accent (chips only) ── */
+  --yel:#f5c518; --ydk:#c9a010;
+
+  /* ── Page surface ── */
+  --bg:#eaf4ee;      /* page background — green-tinted */
+  --sur:#ffffff;     /* card surface */
+
+  /* ── Borders ── */
+  --bdr:#c8e0d2;
+  --bdk:#a8ccb8;
+
+  /* ── Text ── */
+  --t1:#0a2416;   /* primary text */
+  --t2:#2d5a3f;   /* secondary text */
+  --t3:#6a9e7f;   /* muted text */
+
+  /* ── Status/semantic — all remapped to green family ── */
+  --red:#1a5c38;   --rbg:#e0f2e9;   /* reversal uses dark green */
+  --amb:#1e6b41;   --abg:#d4eddd;   /* loan/amber → green */
+  --blu:#22813d;   --bbg:#cde8d6;   /* repayment/blue → green */
+
+  /* ── Radii ── */
+  --r4:4px; --r8:8px; --r12:12px; --r16:16px; --r20:20px; --r24:24px; --r99:999px;
+
+  /* ── Shadows ── */
+  --s1:0 1px 4px rgba(26,92,56,.1);
+  --s2:0 4px 16px rgba(26,92,56,.15);
+
+  /* ── Nav height ── */
+  --nav:62px;
+}
+
+/* ════════════════════════════════════════════
+   RESET
+════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Inter','Noto Sans Kannada',system-ui,sans-serif;
+  font-size:15px;line-height:1.5;
+  background:var(--bg);color:var(--t1);
+  -webkit-tap-highlight-color:transparent;
+  -webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;
+}
+body.kn{font-family:'Noto Sans Kannada','Inter',sans-serif}
+input,select,textarea,button{font-family:inherit;font-size:inherit}
+button{cursor:pointer;border:none;background:none}
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none}
+
+/* ════════════════════════════════════════════
+   SHELL
+════════════════════════════════════════════ */
+.shell{
+  max-width:480px;margin:0 auto;
+  min-height:100dvh;display:flex;flex-direction:column;
+  background:var(--bg);
+}
+@media(min-width:520px){
+  body{background:#8ab89e;display:flex;justify-content:center}
+  .shell{box-shadow:0 0 48px rgba(0,0,0,.22)}
+}
+
+/* ════════════════════════════════════════════
+   HEADER — dark green
+════════════════════════════════════════════ */
+.hdr{
+  background:var(--g8);
+  padding:16px 16px 16px;
+  flex-shrink:0;
+  position:sticky;top:0;z-index:60;
+}
+
+/* Row 1: org name + lang */
+.hdr-r1{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}
+.org-name{font-size:19px;font-weight:800;color:#fff;letter-spacing:-.01em;line-height:1.2}
+.org-sub{font-size:11px;color:rgba(255,255,255,.5);margin-top:3px;line-height:1.4}
+
+.lang-btn{
+  flex-shrink:0;
+  display:flex;align-items:center;gap:5px;
+  background:rgba(255,255,255,.12);
+  border:1.5px solid rgba(255,255,255,.22);
+  border-radius:var(--r8);
+  padding:7px 11px;
+  color:#fff;font-size:12px;font-weight:700;
+  white-space:nowrap;transition:background .15s;
+}
+.lang-btn:active{background:rgba(255,255,255,.24)}
+.lang-btn svg{width:14px;height:14px;stroke:#fff;fill:none;stroke-width:2;flex-shrink:0}
+
+/* Row 2: role chips */
+.role-row{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:11px}
+.rc{
+  padding:10px 4px;border-radius:var(--r8);
+  font-size:13px;font-weight:700;
+  color:rgba(255,255,255,.6);
+  background:transparent;
+  border:1.5px solid rgba(255,255,255,.18);
+  transition:all .17s;
+}
+.rc.active{background:var(--yel);color:var(--g9);border-color:var(--yel);box-shadow:0 2px 10px rgba(245,197,24,.35)}
+.rc:active{opacity:.8}
+
+/* Row 3: role desc */
+.role-desc{font-size:12px;font-weight:700;color:var(--yel);margin-bottom:10px;letter-spacing:.02em}
+
+/* Row 4: member selector */
+.mem-row{display:flex;flex-direction:column;gap:4px}
+.mem-lbl{font-size:10px;font-weight:700;letter-spacing:.08em;color:rgba(255,255,255,.45);text-transform:uppercase}
+.mem-wrap{position:relative}
+.mem-sel{
+  width:100%;
+  background:rgba(255,255,255,.1);
+  border:1.5px solid rgba(255,255,255,.2);
+  border-radius:var(--r8);
+  color:#fff;font-size:14px;font-weight:600;
+  padding:11px 36px 11px 13px;
+  appearance:none;outline:none;cursor:pointer;
+}
+.mem-sel option{background:var(--g8);color:#fff}
+.mem-arr{
+  position:absolute;right:12px;top:50%;transform:translateY(-50%);
+  pointer-events:none;
+}
+.mem-arr svg{width:13px;height:13px;stroke:rgba(255,255,255,.5);fill:none;stroke-width:2.5}
+
+/* ════════════════════════════════════════════
+   STATUS BAR (online/offline)
+════════════════════════════════════════════ */
+.status-bar{
+  background:var(--g0);
+  border-bottom:1px solid var(--g2);
+  padding:7px 16px;
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;font-weight:600;
+  flex-shrink:0;
+}
+.status-left{display:flex;align-items:center;gap:6px;color:var(--g7)}
+.status-left svg{width:14px;height:14px;stroke:var(--g7);fill:none;stroke-width:2;flex-shrink:0}
+.status-offline .status-left{color:var(--amb)}
+.status-offline .status-left svg{stroke:var(--amb)}
+.status-right{display:flex;align-items:center;gap:7px;color:var(--t3);font-size:11px}
+.toggle-wrap{display:flex;align-items:center;gap:5px}
+/* small toggle switch */
+.tog{position:relative;width:32px;height:18px}
+.tog input{opacity:0;width:0;height:0;position:absolute}
+.tog-track{
+  position:absolute;inset:0;border-radius:var(--r99);
+  background:var(--bdk);transition:background .2s;cursor:pointer;
+}
+.tog input:checked+.tog-track{background:var(--g7)}
+.tog-thumb{
+  position:absolute;top:3px;left:3px;
+  width:12px;height:12px;border-radius:50%;
+  background:#fff;transition:transform .2s;pointer-events:none;
+}
+.tog input:checked~.tog-thumb{transform:translateX(14px)}
+
+/* ════════════════════════════════════════════
+   TAB BAR (Meeting Entry / Ledger / Audit)
+════════════════════════════════════════════ */
+.tabs{
+  background:var(--sur);
+  border-bottom:1px solid var(--bdr);
+  display:flex;
+  flex-shrink:0;
+  position:sticky;top:0; /* will be offset by header height via JS */
+}
+.tab{
+  flex:1;padding:11px 4px;
+  font-size:13px;font-weight:600;
+  color:var(--t3);
+  border-bottom:2.5px solid transparent;
+  text-align:center;
+  transition:color .15s,border-color .15s;
+}
+.tab.active{color:var(--g8);border-bottom-color:var(--g8);font-weight:700}
+.tab:active{background:var(--g0)}
+
+/* ════════════════════════════════════════════
+   SCROLL BODY
+════════════════════════════════════════════ */
+.body{
+  flex:1;overflow-y:auto;
+  padding:14px 13px calc(var(--nav) + 14px);
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+.body::-webkit-scrollbar{display:none}
+
+/* ════════════════════════════════════════════
+   TAB PANELS
+════════════════════════════════════════════ */
+.panel{display:flex;flex-direction:column;gap:12px}
+.panel.hidden{display:none}
+.panel{animation:fadeUp .2s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* view sections hidden by default */
+.view.hidden{display:none!important}
+.view{display:flex;flex-direction:column;gap:12px}
+
+/* ════════════════════════════════════════════
+   CARDS
+════════════════════════════════════════════ */
+.card{
+  background:var(--sur);border-radius:var(--r16);
+  box-shadow:var(--s1);overflow:hidden;
+  border:1px solid var(--bdr);
+}
+
+/* card header */
+.ch{
+  display:flex;align-items:center;gap:10px;
+  padding:13px 15px;
+  border-bottom:1px solid var(--bdr);
+}
+.chi{
+  width:30px;height:30px;border-radius:var(--r8);
+  background:var(--g1);
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.chi svg{width:15px;height:15px;stroke:var(--g8);fill:none;stroke-width:2}
+.ch-title{font-size:14px;font-weight:700;color:var(--t1);flex:1}
+.ch-sub{font-size:11px;color:var(--t2);margin-top:1px}
+.ch-pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:var(--r99);background:var(--abg);color:var(--amb)}
+.ch-acts{display:flex;align-items:center;gap:7px}
+.ch-link{font-size:12px;font-weight:700;color:var(--g7)}
+.ch-sep{font-size:10px;color:var(--t3)}
+/* sub-label under title (like "Mark all present") */
+.ch-hint{
+  display:flex;align-items:center;gap:5px;
+  padding:8px 15px 0;
+  font-size:12px;color:var(--t2);cursor:pointer;
+  margin-bottom:-2px;
+}
+.ch-hint svg{width:13px;height:13px;stroke:var(--t2);fill:none;stroke-width:2}
+
+/* ════════════════════════════════════════════
+   FORM
+════════════════════════════════════════════ */
+.fp{padding:14px 15px;display:flex;flex-direction:column;gap:11px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:10px;font-weight:700;letter-spacing:.07em;color:var(--t2);text-transform:uppercase}
+.field input,.field select,.field textarea{
+  border:1.5px solid var(--bdr);border-radius:var(--r8);
+  padding:11px 12px;font-size:14px;font-weight:500;
+  color:var(--t1);background:#fff;outline:none;min-height:48px;
+  transition:border-color .15s,box-shadow .15s;
+}
+.field input:focus,.field select:focus,.field textarea:focus{
+  border-color:var(--g7);box-shadow:0 0 0 3px rgba(26,92,56,.1);
+}
+.field input::placeholder,.field textarea::placeholder{color:var(--t3);font-weight:400}
+.field select{
+  cursor:pointer;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%233d6050' stroke-width='2.2' viewBox='0 0 24 24'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;padding-right:34px;
+}
+.field textarea{resize:none;min-height:auto}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rp{position:relative}
+.rp-sign{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--t2);pointer-events:none}
+.rp input{padding-left:26px}
+
+/* ════════════════════════════════════════════
+   ATTENDANCE ROWS
+════════════════════════════════════════════ */
+.atr{
+  display:flex;align-items:center;gap:12px;
+  padding:11px 15px;border-bottom:1px solid var(--bdr);
+  cursor:pointer;transition:background .1s;
+}
+.atr:last-child{border-bottom:none}
+.atr:active{background:var(--g0)}
+.atr-cb{width:20px;height:20px;accent-color:var(--g8);flex-shrink:0;cursor:pointer}
+.atr-name{flex:1;font-size:14px;font-weight:600;color:var(--t1)}
+.atr-amt{font-size:12px;font-weight:700;color:var(--g7)}
+
+/* ════════════════════════════════════════════
+   LOAN REPAY ROWS
+════════════════════════════════════════════ */
+.lrr{padding:11px 15px;border-bottom:1px solid var(--bdr)}
+.lrr:last-child{border-bottom:none}
+.lrr-top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.lrr-name{flex:1;font-size:14px;font-weight:600;color:var(--t1)}
+.lrr-in{
+  width:108px;border:1.5px solid var(--g5);border-radius:var(--r8);
+  padding:8px 10px;font-size:14px;font-weight:700;
+  text-align:right;color:var(--t1);background:var(--g1);
+  outline:none;min-height:42px;transition:border-color .15s;
+}
+.lrr-in:focus{border-color:var(--g7);background:#fff}
+.lrr-sp{font-size:11px;color:var(--t2);display:flex;gap:10px;flex-wrap:wrap}
+.lrr-sp .hi{color:var(--g6);font-weight:700}
+
+/* ════════════════════════════════════════════
+   CAMERA
+════════════════════════════════════════════ */
+.cam-wrap{padding:13px 15px}
+.cam-btn{
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  border:2px dashed var(--bdk);border-radius:var(--r12);
+  padding:16px;color:var(--g7);
+  font-size:14px;font-weight:600;cursor:pointer;transition:background .15s;
+}
+.cam-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0}
+.cam-btn:active{background:var(--g0)}
+.cam-prev{width:100%;border-radius:var(--r8);max-height:150px;object-fit:cover;margin-bottom:10px}
+.hash-box{background:var(--g0);border:1px solid var(--bdr);border-radius:var(--r8);padding:10px 12px;margin-top:10px}
+.hash-lbl{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--g7);margin-bottom:4px;text-transform:uppercase}
+.hash-val{font-family:monospace;font-size:10px;color:var(--t2);word-break:break-all;line-height:1.6}
+
+/* ════════════════════════════════════════════
+   MEETING SUMMARY + SAVE BAR
+════════════════════════════════════════════ */
+.sum-bar{
+  background:var(--g0);border:1px solid var(--g2);
+  border-radius:var(--r8);padding:9px 13px;
+  font-size:12px;color:var(--t2);
+  display:flex;align-items:center;gap:7px;
+}
+.sum-bar svg{width:13px;height:13px;stroke:var(--g7);fill:none;stroke-width:2;flex-shrink:0}
+.sum-bar strong{color:var(--g8);font-weight:700}
+.save-card{background:var(--sur);border-radius:var(--r16);border:1px solid var(--bdr);padding:14px 15px;display:flex;flex-direction:column;gap:9px}
+
+/* ════════════════════════════════════════════
+   BUTTONS
+════════════════════════════════════════════ */
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  border-radius:var(--r12);font-size:15px;font-weight:700;
+  padding:14px 18px;width:100%;min-height:52px;transition:all .14s;
+}
+.btn:active{transform:scale(.97)}
+.btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2.2;flex-shrink:0}
+
+.btn-g{background:var(--g8);color:#fff;box-shadow:0 3px 12px rgba(26,92,56,.28)}
+.btn-g:active{background:var(--g9)}
+.btn-o{background:#fff;color:var(--t2);border:1.5px solid var(--bdr);font-size:14px;box-shadow:var(--s1);min-height:46px}
+.btn-o:active{background:var(--g0)}
+.btn-r{background:var(--red);color:#fff}
+.btn-r:active{background:#9b2d23}
+.btn-sm{
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  border-radius:var(--r8);font-size:12px;font-weight:700;
+  padding:8px 13px;min-height:36px;white-space:nowrap;transition:all .13s;
+}
+.btn-sm:active{transform:scale(.95)}
+.bsm-g{background:var(--g7);color:#fff}
+.bsm-r{background:var(--rbg);color:var(--red)}
+.acol{display:flex;flex-direction:column;gap:9px}
+
+/* ════════════════════════════════════════════
+   VERIFY BADGE
+════════════════════════════════════════════ */
+.vbg{padding:11px 14px;border-radius:var(--r8);font-size:13px;font-weight:700;text-align:center}
+.vb-ok{background:var(--g1);color:#0b4423}
+.vb-err{background:var(--rbg);color:#7f1d1d}
+.vb-wait{background:#f3f4f6;color:#374151}
+
+/* ════════════════════════════════════════════
+   TRANSACTION LIST
+════════════════════════════════════════════ */
+.txl{max-height:440px;overflow-y:auto}
+.txr{display:flex;align-items:flex-start;gap:11px;padding:12px 15px;border-bottom:1px solid var(--bdr)}
+.txr:last-child{border-bottom:none}
+.tx-ic{width:38px;height:38px;border-radius:var(--r8);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.tx-ic svg{width:17px;height:17px;stroke-width:2;fill:none}
+.ic-s{background:var(--g1)} .ic-s svg{stroke:var(--g8)}
+.ic-l{background:var(--abg)} .ic-l svg{stroke:var(--amb)}
+.ic-r{background:var(--bbg)} .ic-r svg{stroke:var(--blu)}
+.ic-i{background:#ede9fe} .ic-i svg{stroke:#6d28d9}
+.ic-rv{background:var(--rbg)} .ic-rv svg{stroke:var(--red)}
+.tx-mid{flex:1;min-width:0}
+.tx-t{font-size:13px;font-weight:700;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-m{font-size:11px;color:var(--t2);margin-top:1px}
+.tx-n{font-size:11px;color:var(--t3);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-h{font-family:monospace;font-size:9px;color:var(--t3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.tx-amt{font-size:14px;font-weight:800;letter-spacing:-.01em}
+.cr{color:var(--g7)}.dr{color:var(--red)}
+
+/* ════════════════════════════════════════════
+   BADGES
+════════════════════════════════════════════ */
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:var(--r99);font-size:10px;font-weight:800;white-space:nowrap}
+.b-p{background:var(--g1);color:#0b4423}
+.b-a{background:var(--bbg);color:#1a3f6f}
+.b-pn{background:var(--abg);color:#7c4400}
+.b-rv{background:var(--rbg);color:#7f1d1d}
+.b-of{background:#fff7ed;color:#9a3412}
+
+/* ════════════════════════════════════════════
+   MEMBER VIEW
+════════════════════════════════════════════ */
+.mem-hero{
+  background:linear-gradient(145deg,var(--g8),var(--g6));
+  border-radius:var(--r16);padding:19px;
+  display:flex;align-items:center;gap:13px;
+  box-shadow:0 4px 18px rgba(26,92,56,.28);
+}
+.mem-av{
+  width:50px;height:50px;border-radius:50%;
+  background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.35);
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;font-weight:800;color:var(--yel);flex-shrink:0;
+}
+.mem-name{font-size:17px;font-weight:800;color:#fff}
+.mem-sub{font-size:11px;color:rgba(255,255,255,.6);margin-top:2px}
+.bal-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.bal-card{border-radius:var(--r16);padding:17px;display:flex;flex-direction:column;gap:4px}
+.bal-g{background:linear-gradient(145deg,var(--g8),var(--g5));color:#fff}
+.bal-a{background:linear-gradient(145deg,var(--g7),var(--g4));color:#fff}
+.bal-ic svg{width:22px;height:22px;stroke:rgba(255,255,255,.8);fill:none;stroke-width:2;margin-bottom:4px}
+.bal-lbl{font-size:11px;font-weight:600;opacity:.75}
+.bal-val{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.bal-sub{font-size:11px;opacity:.6}
+
+/* ════════════════════════════════════════════
+   PRESIDENT VIEW
+════════════════════════════════════════════ */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--sur);border-radius:var(--r12);padding:14px;border-left:3px solid var(--bdr);box-shadow:var(--s1)}
+.st-g{border-color:var(--g7)}.st-a{border-color:var(--g5)}.st-b{border-color:var(--g4)}.st-r{border-color:var(--g3)}
+.stat-lbl{font-size:11px;font-weight:700;color:var(--t2)}
+.stat-val{font-size:20px;font-weight:800;color:var(--t1);margin-top:4px;letter-spacing:-.02em}
+.ploan{display:flex;align-items:flex-start;gap:11px;padding:13px 15px;border-bottom:1px solid var(--bdr)}
+.ploan:last-child{border-bottom:none}
+.pl-info{flex:1;min-width:0}
+.pl-name{font-size:14px;font-weight:700;color:var(--t1)}
+.pl-det{font-size:11px;color:var(--t2);margin-top:2px}
+.pl-amt{font-size:18px;font-weight:800;color:var(--g6);margin-top:3px}
+.pl-id{font-size:9px;color:var(--t3);font-family:monospace;margin-top:2px}
+.pl-btns{display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+
+/* ════════════════════════════════════════════
+   BOTTOM NAV
+════════════════════════════════════════════ */
+.bnav{
+  position:fixed;bottom:0;left:50%;transform:translateX(-50%);
+  width:100%;max-width:480px;height:var(--nav);
+  background:var(--sur);border-top:1px solid var(--bdr);
+  display:flex;z-index:40;
+  box-shadow:0 -2px 12px rgba(0,0,0,.07);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.bn{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-size:11px;font-weight:600;color:var(--t3);
+  border-top:2.5px solid transparent;padding:8px 4px;
+  transition:color .15s,border-color .15s;
+}
+.bn svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;flex-shrink:0}
+.bn.active{color:var(--g8);border-top-color:var(--g8)}
+.bn:active{background:var(--g0)}
+
+/* ════════════════════════════════════════════
+   TOAST
+════════════════════════════════════════════ */
+#toast{
+  position:fixed;bottom:calc(var(--nav) + 10px);left:50%;
+  transform:translateX(-50%);z-index:400;
+  max-width:340px;width:calc(100% - 32px);
+  padding:12px 18px;border-radius:var(--r12);
+  font-size:13px;font-weight:700;text-align:center;
+  pointer-events:none;box-shadow:var(--s2);
+}
+.t-ok{background:var(--g9);color:#fff}.t-warn{background:var(--g7);color:#fff}
+.t-err{background:var(--g8);color:#fff}.t-info{background:var(--g9);color:#fff}
+
+/* ════════════════════════════════════════════
+   MODALS
+════════════════════════════════════════════ */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;display:flex;align-items:flex-end;justify-content:center}
+.sheet{
+  background:var(--sur);width:100%;max-width:480px;
+  border-radius:22px 22px 0 0;padding:15px 18px 30px;
+  display:flex;flex-direction:column;gap:13px;
+  animation:shup .24s ease;max-height:92dvh;overflow-y:auto;
+}
+@keyframes shup{from{transform:translateY(48px);opacity:0}to{transform:translateY(0);opacity:1}}
+.handle{width:36px;height:4px;background:var(--bdr);border-radius:var(--r99);margin:0 auto 2px;flex-shrink:0}
+.sh-title{font-size:19px;font-weight:800;color:var(--t1);text-align:center}
+.sh-sub{font-size:13px;color:var(--t2);text-align:center}
+
+/* PIN */
+.pin-sum{background:var(--g1);border:1px solid var(--g2);border-radius:var(--r12);padding:14px;text-align:center}
+.pin-mem{font-size:14px;font-weight:700;color:var(--t1)}
+.pin-amt{font-size:28px;font-weight:800;color:var(--g7);margin:4px 0;letter-spacing:-.02em}
+.pin-pur{font-size:12px;color:var(--t2)}
+.pdots{display:flex;justify-content:center;gap:14px;margin:2px 0}
+.pdot{width:15px;height:15px;border-radius:50%;border:2px solid var(--bdr);background:#fff;transition:all .15s}
+.pdot.on{background:var(--g8);border-color:var(--g8);transform:scale(1.1)}
+.perr{font-size:12px;font-weight:700;color:var(--red);text-align:center;padding:7px;background:var(--rbg);border-radius:var(--r8)}
+.ppad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.pkey{
+  background:var(--bg);border:1.5px solid var(--bdr);border-radius:var(--r12);
+  font-size:22px;font-weight:700;color:var(--t1);
+  height:60px;display:flex;align-items:center;justify-content:center;
+  user-select:none;transition:all .1s;
+}
+.pkey:active{background:var(--g8);color:#fff;transform:scale(.9)}
+.pkey.del{font-size:17px;color:var(--red)}
+.pkey.spc{visibility:hidden}
+
+/* Report */
+.rpt-hr{display:flex;align-items:flex-start;justify-content:space-between}
+.rpt-ttl{font-size:19px;font-weight:800;color:var(--t1)}
+.rpt-per{font-size:12px;color:var(--t2);margin-top:2px}
+.ico-btn{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--t2);flex-shrink:0}
+.ico-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.5}
+.ico-btn:active{background:var(--bdr)}
+.rpt-org{text-align:center;padding-bottom:13px;border-bottom:1px solid var(--bdr)}
+.rpt-on{font-size:17px;font-weight:800;color:var(--t1)}
+.rpt-os{font-size:12px;color:var(--t2);margin-top:2px}
+.rpt-og{font-size:11px;color:var(--t3);margin-top:3px}
+.rpt-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.rs{border-radius:var(--r8);padding:11px;text-align:center}
+.rsg{background:var(--g1)}.rsa{background:var(--g0)}.rsb{background:var(--g1)}.rsp{background:var(--g0)}
+.rs-lbl{font-size:10px;font-weight:700;color:var(--t2);letter-spacing:.04em;text-transform:uppercase}
+.rs-val{font-size:19px;font-weight:800;color:var(--t1);margin-top:3px}
+.tbl-ttl{font-size:13px;font-weight:700;color:var(--t1);margin-bottom:7px}
+.rpt-tbl{width:100%;border-collapse:collapse;font-size:12px;border:1px solid var(--bdr)}
+.rpt-tbl th{background:var(--bg);padding:8px 10px;text-align:left;font-weight:700;color:var(--t2);border-bottom:1px solid var(--bdr)}
+.rpt-tbl th:not(:first-child){text-align:right}
+.rpt-tbl td{padding:8px 10px;border-bottom:1px solid var(--bdr);color:var(--t1)}
+.rpt-tbl td:not(:first-child){text-align:right;font-weight:700}
+.rpt-tbl tr:last-child td{border-bottom:none}
+.doc-hash{background:#0a1f12;border-radius:var(--r8);padding:11px 13px}
+.dhl{font-size:10px;font-weight:700;color:rgba(255,255,255,.45);letter-spacing:.05em;text-transform:uppercase;margin-bottom:5px}
+.dhv{font-family:monospace;font-size:10px;color:#6ee7b7;word-break:break-all;line-height:1.6}
+
+/* Confirm */
+.ov-c{align-items:center}
+.dialog{background:var(--sur);border-radius:var(--r16);padding:22px;width:calc(100% - 48px);max-width:300px;box-shadow:var(--s2);animation:popin .2s ease}
+@keyframes popin{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+.dlg-t{font-size:16px;font-weight:800;color:var(--t1);margin-bottom:7px}
+.dlg-b{font-size:14px;color:var(--t2);line-height:1.5;margin-bottom:18px}
+.dlg-btns{display:flex;gap:9px}
+.dlg-btns .btn{flex:1}
+
+/* ════════════════════════════════════════════
+   PRINT
+════════════════════════════════════════════ */
+@media print{
+  .shell,.ov,.bnav,#toast,.status-bar,.tabs{display:none!important}
+  .print-area{display:block!important}
+  #rptModal{position:static!important;background:#fff!important;display:block!important}
+  #rptModal .sheet{box-shadow:none;border-radius:0;padding:20px;max-height:none}
+  #btnPrint,#btnRptClose,.handle{display:none!important}
+}
+
+/* ════════════════════════════════════════════
+   UTILS
+════════════════════════════════════════════ */
+.hidden{display:none!important}
+.empty{padding:28px 16px;text-align:center;color:var(--t3);font-size:13px;font-weight:500}
+  </style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ══ HEADER ══ -->
+  <div class="hdr">
+    <div class="hdr-r1">
+      <div>
+        <div class="org-name">Jagruti Mahila Sangha</div>
+        <div class="org-sub">SHG Digital Ledger&nbsp;/&nbsp;ಎಸ್‌ಎಚ್‌ಜಿ ಡಿಜಿಟಲ್ ಲೆಡ್ಜರ್</div>
+      </div>
+      <button class="lang-btn" id="langBtn">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span id="langLabel">ಕನ್ನಡ</span>
+      </button>
+    </div>
+
+    <div class="role-row">
+      <button class="rc" data-role="secretary" data-en="Secretary" data-kn="ಕಾರ್ಯದರ್ಶಿ">Secretary</button>
+      <button class="rc" data-role="president" data-en="President" data-kn="ಅಧ್ಯಕ್ಷರು">President</button>
+      <button class="rc" data-role="member"    data-en="Member"    data-kn="ಸದಸ್ಯ">Member</button>
+    </div>
+
+    <div class="role-desc" id="roleDesc">Secretary — Data Entry</div>
+
+    <div class="mem-row hidden" id="memHdrRow">
+      <div class="mem-lbl" data-en="VIEWING MEMBER" data-kn="ಸದಸ್ಯ ನೋಡುತ್ತಿದ್ದೀರಿ">VIEWING MEMBER</div>
+      <div class="mem-wrap">
+        <select id="memberSelect" class="mem-sel"></select>
+        <div class="mem-arr"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ STATUS BAR ══ -->
+  <div class="status-bar" id="statusBar">
+    <div class="status-left" id="statusLeft">
+      <svg id="statusIcon" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+      <span id="statusText" data-en="Online — Ledger Synced" data-kn="ಆನ್‌ಲೈನ್ — ಲೆಡ್ಜರ್ ಸಿಂಕ್">Online — Ledger Synced</span>
+    </div>
+    <div class="status-right">
+      <div class="toggle-wrap">
+        <label class="tog">
+          <input type="checkbox" id="offlineToggle"/>
+          <div class="tog-track"></div>
+          <div class="tog-thumb"></div>
+        </label>
+        <span data-en="Test offline" data-kn="ಆಫ್‌ಲೈನ್ ಪರೀಕ್ಷೆ">Test offline</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ VIEWS ══ -->
+  <div class="body" id="bodyScroll">
+
+    <!-- ─── SECRETARY / PRESIDENT share a tab layout ─── -->
+    <div id="viewSec" class="view hidden">
+      <!-- TAB BAR -->
+      <div class="tabs" id="secTabs">
+        <button class="tab active" data-tab="meeting" data-en="Meeting Entry" data-kn="ಸಭೆ ನಮೂದು">Meeting Entry</button>
+        <button class="tab" data-tab="ledger"  data-en="Ledger"        data-kn="ಲೆಡ್ಜರ್">Ledger</button>
+        <button class="tab" data-tab="audit"   data-en="Audit"         data-kn="ಲೆಕ್ಕ ಪರಿಶೀಲನೆ">Audit</button>
+      </div>
+
+      <!-- PANEL: Meeting Entry -->
+      <div class="panel" id="panelMeeting">
+        <!-- Section header like reference: "Meeting Entry / Mark all present" -->
+        <div class="card">
+          <div class="ch">
+            <div class="chi">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+            <div class="ch-title" data-en="Meeting Entry" data-kn="ಸಭೆ ನಮೂದು">Meeting Entry</div>
+          </div>
+          <!-- "Mark all present" hint like reference -->
+          <div class="ch-hint" id="markAllHint">
+            <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            <span data-en="Mark all present" data-kn="ಎಲ್ಲರೂ ಹಾಜರು ಮಾಡಿ">Mark all present</span>
+            <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+          <div class="fp">
+            <div class="g2">
+              <div class="field">
+                <label data-en="MEETING DATE" data-kn="ಸಭೆ ದಿನಾಂಕ">MEETING DATE</label>
+                <input type="date" id="meetingDate"/>
+              </div>
+              <div class="field">
+                <label data-en="SAVINGS / MEMBER" data-kn="ಪ್ರತಿ ಸದಸ್ಯ">SAVINGS / MEMBER</label>
+                <div class="rp">
+                  <span class="rp-sign">&#8377;</span>
+                  <input type="number" id="fixedSavings" value="200" min="0"/>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Attendance -->
+        <div class="card">
+          <div class="ch">
+            <div class="chi">
+              <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <span class="ch-title" data-en="Attendance" data-kn="ಹಾಜರಾತಿ">Attendance</span>
+            <div class="ch-acts">
+              <button class="ch-link" id="btnSelAll" data-en="All" data-kn="ಎಲ್ಲರೂ">All</button>
+              <span class="ch-sep">&middot;</span>
+              <button class="ch-link" id="btnClrAll" style="color:var(--t2)" data-en="Clear" data-kn="ತೆರವು">Clear</button>
+            </div>
+          </div>
+          <div id="attList"></div>
+        </div>
+
+        <!-- Loan repayments -->
+        <div class="card">
+          <div class="ch">
+            <div class="chi">
+              <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <span class="ch-title" data-en="Loan Repayments" data-kn="ಸಾಲ ಮರುಪಾವತಿ">Loan Repayments</span>
+            <span class="ch-pill">1.5%/mo</span>
+          </div>
+          <div id="repayList"></div>
+        </div>
+
+        <!-- Receipt photo -->
+        <div class="card">
+          <div class="ch">
+            <div class="chi">
+              <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </div>
+            <span class="ch-title" data-en="Receipt Photo" data-kn="ರಸೀದಿ ಫೋಟೋ">Receipt Photo</span>
+            <span style="font-size:11px;color:var(--t3);font-weight:600" data-en="optional" data-kn="ಐಚ್ಛಿಕ">optional</span>
+          </div>
+          <div class="cam-wrap">
+            <label>
+              <input type="file" id="receiptFile" accept="image/*" capture="environment" class="hidden"/>
+              <div class="cam-btn" id="camLabel">
+                <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span data-en="Tap to capture receipt" data-kn="ರಸೀದಿ ತೆಗೆಯಲು ಟ್ಯಾಪ್ ಮಾಡಿ">Tap to capture receipt</span>
+              </div>
+            </label>
+            <div id="receiptWrap" class="hidden">
+              <img id="receiptImg" class="cam-prev" alt="receipt"/>
+              <div class="hash-box">
+                <div class="hash-lbl" data-en="SHA-256 IMAGE HASH" data-kn="SHA-256 ಚಿತ್ರ ಹ್ಯಾಶ್">SHA-256 IMAGE HASH</div>
+                <code id="receiptHash" class="hash-val"></code>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Loan request -->
+        <div class="card">
+          <div class="ch">
+            <div class="chi">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+            </div>
+            <div>
+              <div class="ch-title" data-en="New Loan Request" data-kn="ಹೊಸ ಸಾಲದ ಅರ್ಜಿ">New Loan Request</div>
+              <div class="ch-sub" data-en="Secretary submits, President approves with PIN" data-kn="ಕಾರ್ಯದರ್ಶಿ ಸಲ್ಲಿಸುತ್ತಾರೆ, ಅಧ್ಯಕ್ಷರು PIN ಅನುಮೋದಿಸುತ್ತಾರೆ">Secretary submits, President approves with PIN</div>
+            </div>
+          </div>
+          <div class="fp">
+            <div class="field">
+              <label data-en="MEMBER" data-kn="ಸದಸ್ಯ">MEMBER</label>
+              <select id="loanMember"></select>
+            </div>
+            <div class="g2">
+              <div class="field">
+                <label data-en="AMOUNT (&#8377;)" data-kn="ಮೊತ್ತ (₹)">AMOUNT (&#8377;)</label>
+                <input type="number" id="loanAmt" placeholder="5000" min="100"/>
+              </div>
+              <div class="field">
+                <label data-en="PURPOSE" data-kn="ಉದ್ದೇಶ">PURPOSE</label>
+                <input type="text" id="loanPurpose" placeholder="Business…"/>
+              </div>
+            </div>
+            <button class="btn btn-g" id="btnLoanSubmit" data-en="Submit for Approval" data-kn="ಅನುಮೋದನೆಗೆ ಸಲ್ಲಿಸಿ">Submit for Approval</button>
+          </div>
+        </div>
+
+        <!-- Reversal -->
+        <div class="card">
+          <div class="ch">
+            <div class="chi" style="background:var(--g1)">
+              <svg viewBox="0 0 24 24" style="stroke:var(--g8)"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4"/></svg>
+            </div>
+            <div>
+              <div class="ch-title" data-en="Correction / Reversal" data-kn="ತಿದ್ದುಪಡಿ / ರಿವರ್ಸಲ್">Correction / Reversal</div>
+              <div class="ch-sub" data-en="Append-only — creates a negative linked entry" data-kn="ಅನುಬಂಧ-ಮಾತ್ರ — ಋಣಾತ್ಮಕ ನಮೂದು">Append-only — creates a negative linked entry</div>
+            </div>
+          </div>
+          <div class="fp">
+            <div class="field">
+              <label data-en="ORIGINAL TRANSACTION ID" data-kn="ಮೂಲ ವಹಿವಾಟು ID">ORIGINAL TRANSACTION ID</label>
+              <input type="text" id="revTxnId" placeholder="txn_xxxx" style="font-family:monospace"/>
+            </div>
+            <div class="g2">
+              <div class="field">
+                <label data-en="AMOUNT (&#8377;)" data-kn="ಮೊತ್ತ (₹)">AMOUNT (&#8377;)</label>
+                <input type="number" id="revAmt" placeholder="200"/>
+              </div>
+              <div class="field">
+                <label data-en="REASON (required)" data-kn="ಕಾರಣ (ಕಡ್ಡಾಯ)">REASON (required)</label>
+                <input type="text" id="revReason" placeholder="Explain…"/>
+              </div>
+            </div>
+            <button class="btn btn-g" id="btnRevSubmit" data-en="Post Reversal Entry" data-kn="ರಿವರ್ಸಲ್ ನಮೂದು ಮಾಡಿ">Post Reversal Entry</button>
+          </div>
+        </div>
+
+        <!-- Save bar — matches reference "This meeting: 0 · ₹0.00 · ₹0.00  [Save Meeting]" -->
+        <div class="save-card">
+          <div class="sum-bar">
+            <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span data-en="This meeting:" data-kn="ಈ ಸಭೆ:">This meeting:</span>
+            <span id="meetSumText"><strong>0</strong> &middot; <strong>&#8377;0.00</strong> &middot; <strong>&#8377;0.00</strong></span>
+          </div>
+          <button class="btn btn-g" id="btnSaveMeeting">
+            <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            <span data-en="Save Meeting" data-kn="ಸಭೆ ಉಳಿಸಿ">Save Meeting</span>
+          </button>
+          <button class="btn btn-o" id="btnVerify" style="font-size:13px;min-height:44px">
+            <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span data-en="Verify Ledger Integrity" data-kn="ಲೆಡ್ಜರ್ ಸಮಗ್ರತೆ ಪರಿಶೀಲಿಸಿ">Verify Ledger Integrity</span>
+          </button>
+          <div id="verifyRes" class="vbg hidden"></div>
+        </div>
+      </div><!-- /panelMeeting -->
+
+      <!-- PANEL: Ledger -->
+      <div class="panel hidden" id="panelLedger">
+        <div class="card">
+          <div class="ch">
+            <div class="chi"><svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></div>
+            <span class="ch-title" data-en="All Transactions" data-kn="ಎಲ್ಲ ವಹಿವಾಟುಗಳು">All Transactions</span>
+          </div>
+          <div id="ledgerList" class="txl"></div>
+        </div>
+      </div>
+
+      <!-- PANEL: Audit -->
+      <div class="panel hidden" id="panelAudit">
+        <div class="acol">
+          <button class="btn btn-g" id="btnGenReport">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span data-en="Generate Monthly Statement" data-kn="ಮಾಸಿಕ ಹೇಳಿಕೆ ರಚಿಸಿ">Generate Monthly Statement</span>
+          </button>
+          <button class="btn btn-o" id="btnVerifyAudit" style="font-size:13px;min-height:44px">
+            <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span data-en="Verify Ledger Integrity" data-kn="ಲೆಡ್ಜರ್ ಸಮಗ್ರತೆ ಪರಿಶೀಲಿಸಿ">Verify Ledger Integrity</span>
+          </button>
+          <div id="verifyResAudit" class="vbg hidden"></div>
+        </div>
+      </div>
+
+    </div><!-- /viewSec -->
+
+
+    <!-- ─── MEMBER VIEW ─── -->
+    <div id="viewMem" class="view hidden">
+      <div class="mem-hero">
+        <div class="mem-av" id="memAv">A</div>
+        <div>
+          <div class="mem-name" id="memName">—</div>
+          <div class="mem-sub" data-en="Digital Passbook" data-kn="ಡಿಜಿಟಲ್ ಪಾಸ್‌ಬುಕ್">Digital Passbook</div>
+        </div>
+      </div>
+      <div class="bal-grid">
+        <div class="bal-card bal-g">
+          <div class="bal-ic"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></div>
+          <div class="bal-lbl" data-en="Total Savings" data-kn="ಒಟ್ಟು ಉಳಿತಾಯ">Total Savings</div>
+          <div class="bal-val" id="balSav">&#8377;0</div>
+          <div class="bal-sub" data-en="Lifetime" data-kn="ಒಟ್ಟು">Lifetime</div>
+        </div>
+        <div class="bal-card bal-a">
+          <div class="bal-ic"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16h16V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+          <div class="bal-lbl" data-en="Loan Balance" data-kn="ಸಾಲ ಬಾಕಿ">Loan Balance</div>
+          <div class="bal-val" id="balLoan">&#8377;0</div>
+          <div class="bal-sub" data-en="Outstanding" data-kn="ಬಾಕಿ">Outstanding</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ch">
+          <div class="chi"><svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></div>
+          <span class="ch-title" data-en="Transaction History" data-kn="ವಹಿವಾಟು ಇತಿಹಾಸ">Transaction History</span>
+        </div>
+        <div id="passbookList" class="txl"></div>
+      </div>
+    </div>
+
+
+    <!-- ─── PRESIDENT VIEW ─── -->
+    <div id="viewPres" class="view hidden">
+      <div class="stats">
+        <div class="stat st-g"><div class="stat-lbl" data-en="Group Corpus" data-kn="ಒಟ್ಟು ನಿಧಿ">Group Corpus</div><div class="stat-val" id="pCorpus">&#8377;0</div></div>
+        <div class="stat st-a"><div class="stat-lbl" data-en="Active Loans" data-kn="ಸಕ್ರಿಯ ಸಾಲಗಳು">Active Loans</div><div class="stat-val" id="pLoans">&#8377;0</div></div>
+        <div class="stat st-b"><div class="stat-lbl" data-en="Members" data-kn="ಸದಸ್ಯರು">Members</div><div class="stat-val" id="pMembers">0</div></div>
+        <div class="stat st-r"><div class="stat-lbl" data-en="Cash in Hand" data-kn="ಕೈಯಲ್ಲಿ ನಗದು">Cash in Hand</div><div class="stat-val" id="pCash">&#8377;0</div></div>
+      </div>
+      <div class="card">
+        <div class="ch">
+          <div class="chi" style="background:var(--g1)"><svg viewBox="0 0 24 24" style="stroke:var(--g7)"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+          <span class="ch-title" data-en="Pending Approvals" data-kn="ಬಾಕಿ ಅನುಮೋದನೆಗಳು">Pending Approvals</span>
+        </div>
+        <div id="pendingList"></div>
+        <div id="noPending" class="hidden empty" data-en="All caught up — no pending approvals" data-kn="ಎಲ್ಲ ಅನುಮೋದಿತ">All caught up — no pending approvals</div>
+      </div>
+      <div class="acol">
+        <button class="btn btn-g" id="btnGenReportPres">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span data-en="Generate Monthly Statement" data-kn="ಮಾಸಿಕ ಹೇಳಿಕೆ ರಚಿಸಿ">Generate Monthly Statement</span>
+        </button>
+        <button class="btn btn-o" id="btnVerifyPres" style="font-size:13px;min-height:44px">
+          <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span data-en="Verify Ledger Integrity" data-kn="ಲೆಡ್ಜರ್ ಸಮಗ್ರತೆ ಪರಿಶೀಲಿಸಿ">Verify Ledger Integrity</span>
+        </button>
+        <div id="verifyResPres" class="vbg hidden"></div>
+      </div>
+      <div class="card">
+        <div class="ch">
+          <div class="chi"><svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></div>
+          <span class="ch-title" data-en="All Transactions" data-kn="ಎಲ್ಲ ವಹಿವಾಟುಗಳು">All Transactions</span>
+        </div>
+        <div id="allTxList" class="txl"></div>
+      </div>
+    </div>
+
+  </div><!-- /body -->
+
+  <!-- ══ BOTTOM NAV ══ -->
+  <nav class="bnav">
+    <button class="bn" data-role="secretary">
+      <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      <span data-en="Secretary" data-kn="ಕಾರ್ಯದರ್ಶಿ">Secretary</span>
+    </button>
+    <button class="bn" data-role="president">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      <span data-en="President" data-kn="ಅಧ್ಯಕ್ಷರು">President</span>
+    </button>
+    <button class="bn" data-role="member">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+      <span data-en="Passbook" data-kn="ಪಾಸ್‌ಬುಕ್">Passbook</span>
+    </button>
+  </nav>
+
+</div><!-- /shell -->
+
+<!-- TOAST -->
+<div id="toast" class="hidden"></div>
+
+<!-- PIN MODAL -->
+<div id="pinModal" class="ov hidden">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sh-title" data-en="Approve Loan" data-kn="ಸಾಲ ಅನುಮೋದಿಸಿ">Approve Loan</div>
+    <div class="sh-sub" data-en="Enter President PIN to disburse" data-kn="PIN ನಮೂದಿಸಿ">Enter President PIN to disburse</div>
+    <div class="pin-sum">
+      <div class="pin-mem" id="pinMem">—</div>
+      <div class="pin-amt" id="pinAmt">&#8377;0</div>
+      <div class="pin-pur" id="pinPur">—</div>
+    </div>
+    <div class="pdots" id="pinDots">
+      <div class="pdot"></div><div class="pdot"></div>
+      <div class="pdot"></div><div class="pdot"></div>
+    </div>
+    <div id="pinErr" class="perr hidden" data-en="Wrong PIN — try again" data-kn="ತಪ್ಪು PIN">Wrong PIN — try again</div>
+    <div class="ppad" id="pinPad"></div>
+    <button id="pinCancel" class="btn btn-o" data-en="Cancel" data-kn="ರದ್ದುಮಾಡಿ">Cancel</button>
+  </div>
+</div>
+
+<!-- REPORT MODAL -->
+<div id="rptModal" class="ov hidden">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="rpt-hr">
+      <div>
+        <div class="rpt-ttl" data-en="Monthly Statement" data-kn="ಮಾಸಿಕ ಹೇಳಿಕೆ">Monthly Statement</div>
+        <div class="rpt-per" id="rptPeriod">—</div>
+      </div>
+      <button id="btnRptClose" class="ico-btn"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div id="rptContent" class="print-area" style="display:flex;flex-direction:column;gap:13px">
+      <div class="rpt-org">
+        <div class="rpt-on">Jagruti Mahila Sangha</div>
+        <div class="rpt-os" data-en="Monthly Financial Statement" data-kn="ಮಾಸಿಕ ಹಣಕಾಸು ಹೇಳಿಕೆ">Monthly Financial Statement</div>
+        <div class="rpt-og" id="rptGen">—</div>
+      </div>
+      <div class="rpt-grid">
+        <div class="rs rsg"><div class="rs-lbl" data-en="GROUP CORPUS" data-kn="ಒಟ್ಟು ನಿಧಿ">GROUP CORPUS</div><div class="rs-val" id="rCorpus">&#8377;0</div></div>
+        <div class="rs rsa"><div class="rs-lbl" data-en="LOANS OUT" data-kn="ಒದಗಿಸಿದ ಸಾಲ">LOANS OUT</div><div class="rs-val" id="rLoans">&#8377;0</div></div>
+        <div class="rs rsb"><div class="rs-lbl" data-en="TOTAL SAVINGS" data-kn="ಒಟ್ಟು ಉಳಿತಾಯ">TOTAL SAVINGS</div><div class="rs-val" id="rSavings">&#8377;0</div></div>
+        <div class="rs rsp"><div class="rs-lbl" data-en="CASH IN HAND" data-kn="ಕೈಯಲ್ಲಿ ನಗದು">CASH IN HAND</div><div class="rs-val" id="rCash">&#8377;0</div></div>
+      </div>
+      <div>
+        <div class="tbl-ttl" data-en="Member-wise Balances" data-kn="ಸದಸ್ಯವಾರು ಬಾಕಿ">Member-wise Balances</div>
+        <table class="rpt-tbl">
+          <thead><tr>
+            <th data-en="Member" data-kn="ಸದಸ್ಯ">Member</th>
+            <th data-en="Savings" data-kn="ಉಳಿತಾಯ">Savings</th>
+            <th data-en="Loan" data-kn="ಸಾಲ">Loan</th>
+          </tr></thead>
+          <tbody id="rptTbl"></tbody>
+        </table>
+      </div>
+      <div class="doc-hash">
+        <div class="dhl" data-en="SHA-256 DOCUMENT VERIFICATION ID" data-kn="SHA-256 ದಾಖಲೆ ಪರಿಶೀಲನೆ ID">SHA-256 DOCUMENT VERIFICATION ID</div>
+        <code id="docHash" class="dhv"></code>
+      </div>
+    </div>
+    <button id="btnPrint" class="btn btn-g">
+      <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      <span data-en="Print / Save as PDF" data-kn="ಮುದ್ರಿಸಿ / PDF ಆಗಿ ಉಳಿಸಿ">Print / Save as PDF</span>
+    </button>
+  </div>
+</div>
+
+<!-- CONFIRM -->
+<div id="confirmModal" class="ov ov-c hidden">
+  <div class="dialog">
+    <div class="dlg-t" id="dlgTitle">Confirm</div>
+    <div class="dlg-b"  id="dlgBody">Are you sure?</div>
+    <div class="dlg-btns">
+      <button id="dlgCancel" class="btn btn-o" data-en="Cancel" data-kn="ರದ್ದುಮಾಡಿ">Cancel</button>
+      <button id="dlgOk"     class="btn btn-g" data-en="Confirm" data-kn="ದೃಢೀಕರಿಸಿ">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="app.js?v=5"></script>
+</body>
+</html>
